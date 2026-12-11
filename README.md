@@ -1,9 +1,10 @@
 # DenoiseProfiledOFX
 
-**DenoiseProfiledOFX** is an open-source **OpenFX 1.4** spatial  denoising plugin featuring Poisson-Gaussian variance stabilization, orthonormal `Y0U0V0` / `RGB` à-trous wavelets, and Non-Local Means (NLM), with zero-copy **NVIDIA CUDA** GPU rendering and a multi-threaded **CPU** fallback.
+**DenoiseProfiledOFX** is an open-source **OpenFX 1.4** spatial denoising plugin featuring Poisson-Gaussian variance stabilization, orthonormal `Y0U0V0` / `RGB` à-trous wavelets, and Non-Local Means (NLM), with zero-copy **NVIDIA CUDA** GPU rendering and a multi-threaded **CPU** fallback.
 
 It is an independent, clean-room C++/CUDA implementation modeled after the variance-stabilized denoising workflow popularized by darktable's *denoise (profiled)* module (not affiliated with the darktable project).
-Initial goal was to use it as a denoising tool in the Raw Photo Editor of Davinci Resolve 21 to create a more natural looking image than the built in denoising tools. While it works on video clips as well, it was not designed for this task and results may be less than satisfactory.     
+
+> **Intended Use:** This plugin was originally created for **still RAW photo denoising in DaVinci Resolve 21's RAW Photo Editor**, aiming for a more natural-looking grain and detail balance than the built-in denoisers. While it also runs on video clips, it is a strictly spatial (per-frame) denoiser with no temporal processing, so results on moving video footage may be less satisfactory than dedicated temporal video denoisers.
 
 ---
 
@@ -54,7 +55,7 @@ make OFX_SDK=/path/to/OpenFX CUDAPATH=/usr/local/cuda
 make install
 ```
 
-This installs `DenoiseProfiled.ofx.bundle` into `/usr/OFX/Plugins/`. Restart your OpenFX host (e.g., Lightworks, DaVinci Resolve, Natron) to load the plugin.
+This installs `DenoiseProfiled.ofx.bundle` into `/usr/OFX/Plugins/`. Restart your OpenFX host (e.g., DaVinci Resolve, Lightworks, Natron) to load the plugin.
 
 To clean local build artifacts:
 
@@ -78,4 +79,4 @@ Contributions, bug reports, OpenCL/Vulkan/Metal GPU ports, CMake build support, 
 
 ## Disclaimer
 
-> This project was created with AI assistance (Google Gemini) to solve my own video-editing workflow needs and is shared publicly in the hope that others find it useful and may want to improve it. All code and tools are provided "as is" under the MIT License, without warranty of any kind. Use at your own risk — please back up important projects before testing.
+> This project was created with AI assistance (Google Gemini) to solve my own photo and video workflow needs and is shared publicly in the hope that others find it useful and may want to improve it. All code and tools are provided "as is" under the MIT License, without warranty of any kind. Use at your own risk — please back up important projects before testing.
