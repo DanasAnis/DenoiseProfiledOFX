@@ -74,3 +74,7 @@ Contributions, bug reports, OpenCL/Vulkan/Metal GPU ports, CMake build support, 
 - **DenoiseProfiledOFX** source code is licensed under the **[MIT License](LICENSE)**.
 - Built against the **OpenFX** C/C++ Support Library (BSD-3-Clause) and the **NVIDIA CUDA Toolkit** (provided by the user at build time; not redistributed in this repository).
 - Independent clean-room implementation inspired by published Poisson-Gaussian VST denoising literature (Mäkitalo & Foi, 2013) and darktable's profiled denoising workflow.
+
+## Disclaimer
+
+> This project was created with AI assistance (Google Gemini) to solve my own video-editing workflow needs and is shared publicly in the hope that others find it useful and may want to improve it. All code and tools are provided "as is" under the MIT License, without warranty of any kind. Use at your own risk — please back up important projects before testing.
