@@ -1,0 +1,8 @@
+*.o
+*.ofx
+*.ofx.bundle/
+test_denoise
+*.bak
+*.swp
+*~
+.DS_Store
