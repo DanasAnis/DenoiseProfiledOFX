@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <functional>
 #include <thread>
+#include <mutex>
+#include <condition_variable>
+#include <atomic>
 
 namespace
 {
@@ -16,26 +19,114 @@ struct Float3
     float r, g, b;
 };
 
+// Immortal persistent worker thread pool: eliminates hundreds of OS pthread_create/join
+// calls per frame across Wavelet scales and Non-Local Means shifts!
+class PersistentThreadPool
+{
+public:
+    static PersistentThreadPool& instance()
+    {
+        // Immortal singleton avoids static-destructor teardown hangs on host exit
+        static PersistentThreadPool* s_pool = new PersistentThreadPool();
+        return *s_pool;
+    }
+
+    void parallelForY(int height, const std::function<void(int, int)>& fn)
+    {
+        if (numWorkers_ == 0 || height < 64)
+        {
+            fn(0, height);
+            return;
+        }
+        // Non-blocking lock: if another host render thread is already using the pool, run inline safely
+        std::unique_lock<std::mutex> runLock(runMtx_, std::try_to_lock);
+        if (!runLock.owns_lock())
+        {
+            fn(0, height);
+            return;
+        }
+
+        const int totalThreads = numWorkers_ + 1; // workers + caller thread
+        const int rowsPerThread = (height + totalThreads - 1) / totalThreads;
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            curFn_ = &fn;
+            curHeight_ = height;
+            curRowsPerThread_ = rowsPerThread;
+            remaining_.store(numWorkers_, std::memory_order_relaxed);
+            ++gen_;
+        }
+        cvStart_.notify_all();
+
+        // Caller thread executes slice 0 immediately (zero wasted wake latency!)
+        int y0 = 0;
+        int y1 = std::min(height, rowsPerThread);
+        if (y0 < y1) fn(y0, y1);
+
+        // Wait for worker slices 1..numWorkers_
+        if (remaining_.load(std::memory_order_acquire) > 0)
+        {
+            std::unique_lock<std::mutex> lk(doneMtx_);
+            cvDone_.wait(lk, [&]() { return remaining_.load(std::memory_order_acquire) == 0; });
+        }
+    }
+
+private:
+    PersistentThreadPool()
+    {
+        unsigned int hw = std::thread::hardware_concurrency();
+        unsigned int total = std::min<unsigned int>(std::max<unsigned int>(hw, 1u), 16u);
+        numWorkers_ = (total > 1u) ? static_cast<int>(total - 1u) : 0;
+        for (int w = 0; w < numWorkers_; ++w)
+        {
+            const int sliceIdx = w + 1;
+            std::thread([this, sliceIdx]() { workerLoop(sliceIdx); }).detach();
+        }
+    }
+
+    void workerLoop(int sliceIdx)
+    {
+        uint64_t myGen = 0;
+        for (;;)
+        {
+            const std::function<void(int, int)>* fn = nullptr;
+            int h = 0, rpt = 0;
+            {
+                std::unique_lock<std::mutex> lk(mtx_);
+                cvStart_.wait(lk, [&]() { return gen_ != myGen; });
+                myGen = gen_;
+                fn = curFn_;
+                h = curHeight_;
+                rpt = curRowsPerThread_;
+            }
+            int y0 = sliceIdx * rpt;
+            int y1 = std::min(h, y0 + rpt);
+            if (fn && y0 < y1) (*fn)(y0, y1);
+
+            if (remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1)
+            {
+                std::lock_guard<std::mutex> lk(doneMtx_);
+                cvDone_.notify_one();
+            }
+        }
+    }
+
+    int numWorkers_ = 0;
+    std::mutex runMtx_;
+    std::mutex mtx_;
+    std::condition_variable cvStart_;
+    std::mutex doneMtx_;
+    std::condition_variable cvDone_;
+    std::atomic<int> remaining_{0};
+    uint64_t gen_ = 0;
+    const std::function<void(int, int)>* curFn_ = nullptr;
+    int curHeight_ = 0;
+    int curRowsPerThread_ = 0;
+};
+
 static inline void ParallelForY(int height, const std::function<void(int, int)>& fn)
 {
-    unsigned int numThreads = std::thread::hardware_concurrency();
-    if (numThreads < 2 || height < 64)
-    {
-        fn(0, height);
-        return;
-    }
-    numThreads = std::min<unsigned int>(numThreads, 16u);
-    std::vector<std::thread> threads;
-    threads.reserve(numThreads);
-    int rowsPerThread = (height + static_cast<int>(numThreads) - 1) / static_cast<int>(numThreads);
-    for (unsigned int t = 0; t < numThreads; ++t)
-    {
-        int y0 = static_cast<int>(t) * rowsPerThread;
-        int y1 = std::min(height, y0 + rowsPerThread);
-        if (y0 >= y1) break;
-        threads.emplace_back([&fn, y0, y1]() { fn(y0, y1); });
-    }
-    for (auto& th : threads) th.join();
+    PersistentThreadPool::instance().parallelForY(height, fn);
 }
 
 static dn::ChannelProfile3 EstimateOrManualProfileCPU(

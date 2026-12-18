@@ -508,12 +508,12 @@ void DenoiseProfiledPluginFactory::describeInContext(OFX::ImageEffectDescriptor&
     // Input color space / transfer
     {
         ChoiceParamDescriptor* p = p_Desc.defineChoiceParam(kParamInputSpace);
-        p->setLabels("Input Space", "Input Space", "Input Space");
-        p->setHint("Transfer curve of the Resolve node input before applying Poisson-Gaussian VST");
-        p->appendOption("sRGB / Rec.709",       "Standard DaVinci YRGB photo/video working space");
-        p->appendOption("Linear (Scene-Referred)", "ACEScg / Linear RAW timeline");
-        p->appendOption("DaVinci Intermediate", "DaVinci Wide Gamut / Intermediate");
-        p->appendOption("Uniform (Bypass VST)", "Treat noise as uniform Gaussian (no transfer/VST)");
+        p->setLabels("Input", "Input", "Input");
+        p->setHint("Transfer curve of the input before applying Poisson-Gaussian VST");
+        p->appendOption("sRGB / Rec.709", "Standard sRGB / Rec.709 working space");
+        p->appendOption("Linear (RAW)",   "ACEScg / Linear RAW timeline");
+        p->appendOption("DaVinci Int.",   "DaVinci Wide Gamut / Intermediate");
+        p->appendOption("Uniform",        "Treat noise as uniform Gaussian (bypass VST)");
         p->setDefault(kSpaceSRGB);
         page->addChild(*p);
     }
@@ -521,9 +521,9 @@ void DenoiseProfiledPluginFactory::describeInContext(OFX::ImageEffectDescriptor&
     // Noise profile source
     {
         ChoiceParamDescriptor* p = p_Desc.defineChoiceParam(kParamProfileMode);
-        p->setLabels("Noise Profile", "Noise Profile", "Noise Profile");
+        p->setLabels("Profile", "Profile", "Profile");
         p->setHint("Auto estimates per-channel Poisson+Gaussian noise directly from the image");
-        p->appendOption("Auto Estimate", "Automatic per-channel Poisson-Gaussian MAD estimation");
+        p->appendOption("Auto",           "Automatic per-channel Poisson-Gaussian MAD estimation");
         p->appendOption("Manual (a / b)", "Manual darktable Poisson (a) and Gaussian (b) coefficients");
         p->setDefault(kProfileAuto);
         page->addChild(*p);
@@ -534,11 +534,11 @@ void DenoiseProfiledPluginFactory::describeInContext(OFX::ImageEffectDescriptor&
                  "Overall noise removal strength multiplier",
                  1.0, 0.0, 4.0, 0.0, 3.0, 0.05, nullptr, page);
 
-    defineSlider(p_Desc, kParamPoissonA, "Poisson Noise (a x1e-4)",
+    defineSlider(p_Desc, kParamPoissonA, "Poisson (a)",
                  "Shot-noise variance slope a (in units of 1e-4; e.g. 2.0 = 0.0002)",
                  2.0, 0.0, 100.0, 0.0, 25.0, 0.1, nullptr, page);
 
-    defineSlider(p_Desc, kParamGaussianB, "Read Noise (b x1e-5)",
+    defineSlider(p_Desc, kParamGaussianB, "Read Noise (b)",
                  "Gaussian read-noise variance b (in units of 1e-5; e.g. 1.0 = 0.00001)",
                  1.0, 0.0, 100.0, 0.0, 20.0, 0.1, nullptr, page);
 
@@ -546,11 +546,11 @@ void DenoiseProfiledPluginFactory::describeInContext(OFX::ImageEffectDescriptor&
                  "Adjust shadow denoising: negative preserves shadow detail, positive smooths shadows more",
                  0.0, -1.0, 1.0, -1.0, 1.0, 0.05, nullptr, page);
 
-    defineSlider(p_Desc, kParamLumaStrength, "Luma Strength",
+    defineSlider(p_Desc, kParamLumaStrength, "Luma",
                  "Luminance denoising strength (lower retains natural film grain)",
                  0.7, 0.0, 2.0, 0.0, 2.0, 0.05, nullptr, page);
 
-    defineSlider(p_Desc, kParamChromaStrength, "Chroma Strength",
+    defineSlider(p_Desc, kParamChromaStrength, "Chroma",
                  "Chrominance (color noise) denoising strength",
                  1.2, 0.0, 2.5, 0.0, 2.5, 0.05, nullptr, page);
 
@@ -558,18 +558,19 @@ void DenoiseProfiledPluginFactory::describeInContext(OFX::ImageEffectDescriptor&
     GroupParamDescriptor* grpWav = p_Desc.defineGroupParam(kParamGroupWavelets);
     grpWav->setLabels("Wavelets", "Wavelets", "Wavelets");
     grpWav->setHint("Multi-scale a-trous wavelet frequency controls");
+    grpWav->setOpen(false);
     page->addChild(*grpWav);
 
     defineIntSlider(p_Desc, kParamWaveletScales, "Scales",
                     "Number of wavelet decomposition scales (5 matches darktable default)",
                     5, 2, 6, grpWav, page);
-    defineSlider(p_Desc, kParamFineScale, "Fine Detail",
+    defineSlider(p_Desc, kParamFineScale, "Fine",
                  "Threshold multiplier for finest pixel-level noise (Scale 1)",
                  1.0, 0.0, 3.0, 0.0, 2.5, 0.05, grpWav, page);
-    defineSlider(p_Desc, kParamMediumScale, "Medium Grain",
+    defineSlider(p_Desc, kParamMediumScale, "Medium",
                  "Threshold multiplier for medium-frequency noise (Scales 2-3)",
                  1.0, 0.0, 3.0, 0.0, 2.5, 0.05, grpWav, page);
-    defineSlider(p_Desc, kParamCoarseScale, "Coarse Blotches",
+    defineSlider(p_Desc, kParamCoarseScale, "Coarse",
                  "Threshold multiplier for low-frequency blotchy noise (Scales 4+)",
                  1.0, 0.0, 3.0, 0.0, 2.5, 0.05, grpWav, page);
 
@@ -580,16 +581,16 @@ void DenoiseProfiledPluginFactory::describeInContext(OFX::ImageEffectDescriptor&
     grpNLM->setOpen(false);
     page->addChild(*grpNLM);
 
-    defineIntSlider(p_Desc, kParamPatchRadius, "Patch Size",
+    defineIntSlider(p_Desc, kParamPatchRadius, "Patch",
                     "Comparison patch radius P (patch width = 2P+1; 1=3x3, 2=5x5)",
                     1, 1, 4, grpNLM, page);
-    defineIntSlider(p_Desc, kParamSearchRadius, "Search Radius",
+    defineIntSlider(p_Desc, kParamSearchRadius, "Search",
                     "Search window radius K (larger finds more similar patches, slower)",
                     5, 2, 9, grpNLM, page);
     defineSlider(p_Desc, kParamScattering, "Scattering",
                  "Expands search stride to suppress coarse low-frequency noise without extra cost",
                  0.0, 0.0, 4.0, 0.0, 4.0, 0.1, grpNLM, page);
-    defineSlider(p_Desc, kParamCentralWeight, "Detail Recovery",
+    defineSlider(p_Desc, kParamCentralWeight, "Detail",
                  "Central pixel weight (higher preserves fine micro-texture)",
                  0.1, 0.0, 1.0, 0.0, 1.0, 0.02, grpNLM, page);
 

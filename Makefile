@@ -51,6 +51,12 @@ clean:
 	rm -rf $(BUNDLE_NAME)
 
 install: all
-	sudo cp -fr $(BUNDLE_NAME) /usr/OFX/Plugins/
+	@STAGE="/usr/OFX/Plugins/.$(BUNDLE_NAME).tmp.$$$$"; \
+	if [ -w /usr/OFX/Plugins ]; then \
+		rm -rf "$$STAGE" && cp -a "$(BUNDLE_NAME)" "$$STAGE" && chmod -R a+rX "$$STAGE" && rm -rf "/usr/OFX/Plugins/$(BUNDLE_NAME)" && mv -f "$$STAGE" "/usr/OFX/Plugins/$(BUNDLE_NAME)"; \
+	else \
+		sudo rm -rf "$$STAGE" && sudo cp -a "$(BUNDLE_NAME)" "$$STAGE" && sudo chmod -R a+rX "$$STAGE" && sudo rm -rf "/usr/OFX/Plugins/$(BUNDLE_NAME)" && sudo mv -f "$$STAGE" "/usr/OFX/Plugins/$(BUNDLE_NAME)"; \
+	fi
+	@echo "Installed $(BUNDLE_NAME) atomically to /usr/OFX/Plugins/$(BUNDLE_NAME)"
 
 .PHONY: all clean install
